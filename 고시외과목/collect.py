@@ -98,6 +98,8 @@ def main():
     ap.add_argument('--tab', default='승인완료')
     ap.add_argument('--max-pages', type=int, default=500)
     ap.add_argument('--headed', action='store_true', help='브라우저 창을 띄워 로그인 등을 직접 할 때')
+    ap.add_argument('--login-wait', type=int, default=600, help='--headed에서 로그인을 기다리는 최대 초')
+    ap.add_argument('--one-page', action='store_true', help='첫 쪽만 읽고 멈춤(구조 확인용)')
     ap.add_argument('--download', choices=['none', 'sw', 'all'], default='none',
                     help='첨부(과목 교육과정·성취기준) 내려받기: sw=판정 포함·경계만, all=전부')
     a = ap.parse_args()
@@ -119,11 +121,25 @@ def main():
         page.on('response', on_resp)
         page.goto(a.url, wait_until='networkidle')
         if a.headed:
-            input('브라우저에서 로그인(교육 디지털 원패스)을 마친 뒤 Enter를 누르세요...')
-            if '/sprApprSbjct/list' not in page.url:   # 로그인 후 다른 화면으로 갔으면 목록으로 돌아간다
-                page.goto(a.url, wait_until='networkidle')
-        if page.query_selector('text=교사만 이용가능한 서비스입니다'):
-            print('로그인되지 않았습니다. --headed로 실행해 로그인한 뒤 Enter를 누르세요.'); b.close(); return
+            # 창에서 사용자가 직접 로그인(교육 디지털 원패스)할 때까지 기다린다. 목록 표가 보이면 진행.
+            # Enter 입력이 필요 없어 Claude Code가 실행해도 멈추지 않는다. 최대 --login-wait 초.
+            print(f'브라우저 창에서 로그인하세요. 목록 표가 보이면 자동으로 진행합니다(최대 {a.login_wait}초).', flush=True)
+            deadline = time.time() + a.login_wait
+            while time.time() < deadline:
+                try:
+                    if '/sprApprSbjct/list' in page.url and find_table(page) and \
+                       not page.query_selector('text=교사만 이용가능한 서비스입니다'):
+                        break
+                    if 'edunet.net' in page.url and '/sprApprSbjct/list' not in page.url \
+                       and 'login' not in page.url.lower() and page.query_selector('text=로그아웃'):
+                        page.goto(a.url, wait_until='networkidle')   # 로그인 후 다른 화면이면 목록으로
+                except Exception:
+                    pass   # 로그인 중 화면 이동
+                page.wait_for_timeout(3000)
+            page.wait_for_load_state('networkidle')
+        page.wait_for_timeout(2000)
+        if not find_table(page):
+            print('목록 표가 보이지 않습니다. 로그인이 필요하면 --headed로 실행해 창에서 로그인하세요.'); b.close(); return
         if SELECTORS['school_level_select']:
             page.select_option(SELECTORS['school_level_select'], label=SELECTORS['school_level_value'])
         if a.keyword and SELECTORS['keyword_input']:
@@ -152,8 +168,8 @@ def main():
                     if '2022' in r.get('교육과정', '') and r.get('상태', '승인완료') == '승인완료':
                         r['첨부파일'] = '; '.join(download_attachments(page, heads, r, tds, att))
             all_rows += rows
-            print(f'{i}쪽 {len(rows)}행')
-            if not go_next(page): break
+            print(f'{i}쪽 {len(rows)}행', flush=True)
+            if a.one_page or not go_next(page): break
             page.wait_for_load_state('networkidle'); time.sleep(DELAY)
         b.close()
     if all_rows:

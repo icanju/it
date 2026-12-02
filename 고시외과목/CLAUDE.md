@@ -33,3 +33,12 @@
 ## 판정 규칙
 classify.py에 있다. 규칙을 바꾸면 RULES 설명도 같이 고친다. 경계는 사람이 성취기준을 보고 최종 판정한다.
 성취기준_정리.xlsx의 SW어 포함 성취기준 비율은 판정을 돕는 참고값일 뿐 판정 기준이 아니다.
+
+## 에듀넷 메모 (https://www.edunet.net/sprApprSbjct/list/11)
+- 교사 로그인(교육 디지털 원패스)이 있어야 목록이 보인다. 로그인 전에는 "교사만 이용가능한 서비스입니다" 창만 뜬다.
+- --headed로 실행하면 창이 뜨고, 사용자가 로그인해 목록 표가 보이면 자동으로 진행한다(Enter 불필요, 최대 --login-wait 초).
+- 선택자는 collect.py SELECTORS에 이미 맞춰 두었다(#pstTtl, #searchBtn, select#pstSchlLvlCd, .sub_tab_box 탭, .pagination_box 쪽 넘김).
+- 표 머리글: 번호·교육과정·소속(기관)·학교급·관련교과·과목명·미리보기·첨부·상태·작성일·조회수. 한 쪽 15행.
+- 첨부 칸에는 파일이 최대 3개까지 보인다. 더 있으면 과목명을 눌러 상세 화면에서 받는다.
+- 전체 건수는 목록 API(getSprApprSbjctList)의 countItem에서 읽어 out/<실행>/건수확인.txt 에 남긴다.
+- 먼저 --one-page로 한 쪽만 읽어 머리글과 교육과정 칸 글자(예: "2022 개정")를 확인한 뒤 전수 수집한다.
